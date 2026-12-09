@@ -1,0 +1,17 @@
+@LibraryApi_HostAddress = http://localhost:5129
+
+GET {{LibraryApi_HostAddress}}/api/books
+Accept: application/json
+
+###
+
+POST {{LibraryApi_HostAddress}}/api/books
+Content-Type: application/json
+
+{
+  "title": "Design Data-Intensive Applications",
+  "author": "Martin Kleppmann",
+  "isbn": "9781449373320",
+  "publishedYear": 2017,
+  "isAvailable": true
+}

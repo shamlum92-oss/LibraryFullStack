@@ -1,0 +1,188 @@
+@page "/books"
+@using LibraryClient
+@using LibraryClient.Services
+@inject BookApiService BookService
+
+<PageTitle>Books</PageTitle>
+
+<h3>Library Books</h3>
+
+@if (!string.IsNullOrWhiteSpace(statusMessage))
+{
+    <div class="alert @(isError ? "alert-danger" : "alert-success")" role="alert">
+        @statusMessage
+    </div>
+}
+
+<div class="card mb-4">
+    <div class="card-body">
+        <h5 class="card-title">Add a Book</h5>
+
+        <EditForm Model="@newBook" OnValidSubmit="HandleAddBook">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Title</label>
+                    <InputText class="form-control" @bind-Value="newBook.Title" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Author</label>
+                    <InputText class="form-control" @bind-Value="newBook.Author" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">ISBN</label>
+                    <InputText class="form-control" @bind-Value="newBook.Isbn" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Published Year</label>
+                    <InputNumber class="form-control" @bind-Value="newBook.PublishedYear" />
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <div class="form-check">
+                        <InputCheckbox class="form-check-input" id="isAvailable" @bind-Value="newBook.IsAvailable" />
+                        <label class="form-check-label" for="isAvailable">Available</label>
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary mt-3" disabled="@isSubmitting">
+                @(isSubmitting ? "Saving..." : "Add Book")
+            </button>
+        </EditForm>
+    </div>
+</div>
+
+@if (isLoading)
+{
+    <p>Loading books...</p>
+}
+else if (books.Count == 0)
+{
+    <p>No books found.</p>
+}
+else
+{
+    <table class="table table-striped align-middle">
+        <thead>
+            <tr>
+                <th>Title</th>
+                <th>Author</th>
+                <th>ISBN</th>
+                <th>Year</th>
+                <th>Status</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var book in books)
+            {
+                <tr>
+                    <td>@book.Title</td>
+                    <td>@book.Author</td>
+                    <td>@book.Isbn</td>
+                    <td>@book.PublishedYear</td>
+                    <td>@(book.IsAvailable ? "Available" : "Checked Out")</td>
+                    <td class="text-end">
+                        <button class="btn btn-sm btn-outline-danger" @onclick="() => HandleDeleteBook(book.Id)">
+                            Delete
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<Book> books = new();
+    private CreateBookRequest newBook = new();
+    private bool isLoading = true;
+    private bool isSubmitting;
+    private string? statusMessage;
+    private bool isError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadBooksAsync();
+    }
+
+    private async Task LoadBooksAsync()
+    {
+        isLoading = true;
+        statusMessage = null;
+
+        try
+        {
+            books = await BookService.GetBooksAsync();
+        }
+        catch (Exception ex)
+        {
+            isError = true;
+            statusMessage = $"Failed to load books: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task HandleAddBook()
+    {
+        isSubmitting = true;
+        statusMessage = null;
+
+        try
+        {
+            var created = await BookService.CreateBookAsync(newBook);
+            if (created)
+            {
+                isError = false;
+                statusMessage = "Book added.";
+                newBook = new CreateBookRequest();
+                await LoadBooksAsync();
+            }
+            else
+            {
+                isError = true;
+                statusMessage = "Could not add book. Check the API response.";
+            }
+        }
+        catch (Exception ex)
+        {
+            isError = true;
+            statusMessage = $"Error adding book: {ex.Message}";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private async Task HandleDeleteBook(int id)
+    {
+        statusMessage = null;
+
+        try
+        {
+            var deleted = await BookService.DeleteBookAsync(id);
+            if (deleted)
+            {
+                isError = false;
+                statusMessage = "Book deleted.";
+                await LoadBooksAsync();
+            }
+            else
+            {
+                isError = true;
+                statusMessage = "Could not delete book.";
+            }
+        }
+        catch (Exception ex)
+        {
+            isError = true;
+            statusMessage = $"Error deleting book: {ex.Message}";
+        }
+    }
+}
